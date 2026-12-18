@@ -1,0 +1,162 @@
+"""Zero-dependency stdio JSON-RPC 2.0 MCP server for Quant Signals."""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any
+
+from .client import RegimeAPIClient, RegimeAPIError
+
+PROTOCOL_VERSION = "2024-11-05"
+SERVER_INFO = {"name": "regimeapi", "version": "0.1.0"}
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "get_market_regime",
+        "description": "Get the live Composite Market Regime score (-100 to +100), regime label (RISK_ON / NEUTRAL / DEFENSIVE), event risk level, and cross-asset highlights.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "get_macro_signals",
+        "description": "Get US Macro Regime signals from FRED: 10Y/2Y Treasury yields, yield curve slope, High-Yield OAS credit spreads & 252d z-score, VIX volatility, and Fed Funds rate.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "get_cftc_positioning",
+        "description": "Get weekly CFTC Commitments of Traders (COT) institutional futures positioning and 52-week crowding percentiles. Optionally filter by contract symbol (ES, BTC, NQ, GC, ZN).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "contract": {
+                    "type": "string",
+                    "description": "Optional futures contract symbol: ES, BTC, NQ, GC, or ZN.",
+                }
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_crypto_regime",
+        "description": "Get Coinbase Exchange spot Crypto Regime signals for BTC-USD and ETH-USD (trend state, 200d SMA, 90d drawdown, 30d realized volatility). Optionally filter by pair.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "pair": {
+                    "type": "string",
+                    "description": "Optional pair: BTC-USD or ETH-USD.",
+                }
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_sec_filings",
+        "description": "Get 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider filing catalysts across 30 major US stocks. Optionally filter by ticker (e.g. NVDA, AAPL, MSFT, MSTR).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ticker": {
+                    "type": "string",
+                    "description": "Optional US stock ticker (e.g. NVDA, AAPL, MSFT, TSLA, COIN, MSTR).",
+                }
+            },
+            "additionalProperties": False,
+        },
+    },
+]
+
+
+def execute_tool(client: RegimeAPIClient, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    args = arguments or {}
+    if name == "get_market_regime":
+        return client.composite()
+    if name == "get_macro_signals":
+        return client.macro()
+    if name == "get_cftc_positioning":
+        return client.cftc(contract=args.get("contract"))
+    if name == "get_crypto_regime":
+        return client.crypto(pair=args.get("pair"))
+    if name == "get_sec_filings":
+        return client.edgar(ticker=args.get("ticker"))
+    raise ValueError(f"Unknown tool: {name}")
+
+
+def handle_rpc(request: dict[str, Any], client: RegimeAPIClient) -> dict[str, Any] | None:
+    method = request.get("method")
+    req_id = request.get("id")
+    params = request.get("params") or {}
+
+    # Notifications have no id and require no response
+    if req_id is None and method and method.startswith("notifications/"):
+        return None
+
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {"tools": {}},
+                "serverInfo": SERVER_INFO,
+            },
+        }
+
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+
+    if method == "tools/call":
+        tool_name = params.get("name", "")
+        tool_args = params.get("arguments") or {}
+        try:
+            payload = execute_tool(client, tool_name, tool_args)
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(payload, indent=2)}],
+                    "isError": False,
+                },
+            }
+        except (RegimeAPIError, ValueError) as err:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": f"Error: {err}"}],
+                    "isError": True,
+                },
+            }
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> int:
+    client = RegimeAPIClient()
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except json.JSONDecodeError as err:
+            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(err)}}
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+            continue
+        resp = handle_rpc(req, client)
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
