@@ -7,6 +7,7 @@ RegimeAPI is the free macro & market-regime risk-filter layer for AI trading age
 | [`alpaca_regime_filter.py`](alpaca_regime_filter.py) | **Alpaca + RegimeAPI risk filter.** Uses the regime label to size a stock/ETF position for Alpaca paper trading. | Python standard library only |
 | [`openai_agents_tool.py`](openai_agents_tool.py) | Fetches the compact `/v1/brief` as a function tool; `--agents` connects the MCP server to the OpenAI Agents SDK. | Standard library (`--agents` needs `openai-agents`) |
 | [`regime_filter_backtest.py`](regime_filter_backtest.py) | Lists regime transitions, time in each regime, 2Y percentiles, and crowding alerts from `/v1/history` and `/v1/triggers`. Descriptive only. | Standard library (uses the SDK if installed) |
+| [`benchmark_baselines.py`](benchmark_baselines.py) | Reproduces the 154-week head-to-head baseline benchmark (RegimeAPI weekly macro regime vs Buy & Hold, VIX > 20, 10Y-2Y < 0, 200-day SMA) on the S&P 500 and NASDAQ from public FRED CSVs. `--check` verifies the published table. | Python standard library only |
 | [`claude_desktop_config.json`](claude_desktop_config.json) | Local stdio MCP config for Claude Desktop, Cursor, and Windsurf. | `uvx` |
 
 For MCP clients that support remote servers, skip local installs and connect to `https://regimeapi.com/mcp` (zero-auth).

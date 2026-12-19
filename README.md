@@ -53,6 +53,26 @@ A descriptive study pairs the weekly FRED macro regime with the next week's S&P 
 
 Read this as a **risk / volatility-sizing filter, not a return-prediction signal**. Sharp rebound weeks also fell inside `DEFENSIVE`, and DEFENSIVE had the highest mean weekly return in this sample. Caveats: the labels are the weekly FRED macro regime (historical CFTC and crypto inputs are not archived, so the study does not evaluate the cross-asset composite or `equity_regime`), values are latest-revised rather than point-in-time, and the sample is short. Full table and definitions: https://regimeapi.com/methodology/#sp500-study (machine-readable: `/v1/history` -> `sp500_regime_study`).
 
+## Head-to-Head Baseline Benchmark (154 Weeks)
+
+Strictly 1-week-lagged, reproducible comparison of RegimeAPI's **exact production weekly FRED macro regime**, used as a position-sizing filter, against Buy & Hold and three one-line baselines. **154 weekly pairs**, regime weeks 2024-01-03 to 2026-12-09, forward weeks ending 2026-12-16. Each signal at week t sets the exposure held from close(t) to close(t+1).
+
+**S&P 500 (FRED `SP500`)**
+
+| Strategy | CAGR % | Ann. vol % | Max drawdown % | Sharpe (xs DFF) | Calmar |
+| --- | --- | --- | --- | --- | --- |
+| **RegimeAPI 3-Tier (1.0 / 0.5 / 0.25)** | 8.02 | 8.96 | **-7.94** | 0.42 | 1.01 |
+| Buy & Hold | 14.21 | 13.53 | -14.13 | 0.73 | 1.01 |
+| Baseline: VIX > 20 -> 0.25 | 7.47 | 10.67 | -10.73 | 0.32 | 0.70 |
+| Baseline: 10Y-2Y < 0 -> 0.25 | 9.37 | 11.78 | -14.13 | 0.45 | 0.66 |
+| Baseline: Index < 200-day SMA -> 0.25 | 12.81 | 12.25 | -10.19 | 0.69 | 1.26 |
+
+**Honest read:** RegimeAPI 3-Tier had the **smallest max drawdown (-7.94% vs -14.13% Buy & Hold)** and the lowest volatility. It beat `VIX > 20` on Sharpe and Calmar. Against `10Y-2Y < 0` it won on Calmar and drawdown but had a slightly lower Sharpe (0.42 vs 0.45). The **200-day SMA baseline led CAGR, Sharpe, and Calmar** among the filters, and Buy & Hold had the highest CAGR and Sharpe, in this 2024-2026 bull-market sample. On the NASDAQ Composite, RegimeAPI 3-Tier again had the smallest max drawdown (-11.95% vs -18.69% Buy & Hold).
+
+Caveats: FRED publishes the ICE BofA high-yield spread (`BAMLH0A0HYM2`) only from Dec 19, 2023, so the exact-formula study starts Jan 2024. The sample is mostly a bull market. The labels are the weekly macro regime only (historical CFTC and crypto inputs are not archived), and the regime is a risk / volatility sizing filter, not a return prediction. Uninvested cash earns 0%; no transaction costs.
+
+Reproduce from public FRED CSVs (standard library only): [`examples/benchmark_baselines.py`](examples/benchmark_baselines.py) (`python3 examples/benchmark_baselines.py --check`). Full S&P 500 + NASDAQ tables, rules, and limitations: https://regimeapi.com/methodology/#baseline-benchmark (`methodology_version: 1.0.0`).
+
 ## Hosted Remote MCP (Zero-Auth)
 
 Connect any MCP client that supports remote servers, with no local install and no API key:
