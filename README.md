@@ -1,5 +1,7 @@
 # RegimeAPI — Python SDK & 9-Tool MCP Server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-garrenudy-ops-regimeapi-4ee52fa8/badge.svg)](https://www.tensorblock.co/mcp/servers/github-garrenudy-ops-regimeapi-4ee52fa8)
+
 [![PyPI](https://img.shields.io/pypi/v/regimeapi)](https://pypi.org/project/regimeapi/)
 [![Glama](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi/badge)](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi)
 
