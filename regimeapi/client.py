@@ -11,6 +11,14 @@ from typing import Any
 DEFAULT_BASE_URL = "https://regimeapi.com"
 
 
+def _net_direction(net: Any) -> str:
+    try:
+        n = float(net)
+    except (TypeError, ValueError):
+        return "flat"
+    return "net_long" if n > 0 else "net_short" if n < 0 else "flat"
+
+
 class RegimeAPIError(RuntimeError):
     """Raised when the Quant Signals API returns an HTTP or decoding error."""
 
@@ -131,9 +139,9 @@ class RegimeAPIClient:
             except (TypeError, ValueError):
                 continue
             if pct >= high_pct:
-                side = "EXTREME_LONG"
+                side = "HIGH_52W_PERCENTILE"
             elif pct <= low_pct:
-                side = "EXTREME_SHORT"
+                side = "LOW_52W_PERCENTILE"
             else:
                 continue
             alerts.append(
@@ -145,6 +153,9 @@ class RegimeAPIClient:
                     "percentile_52w": pct,
                     "alert": side,
                     "crowding_flag": c.get("crowding_flag"),
+                    "signal": c.get("crowding_flag"),
+                    "net_direction": c.get("net_direction") or _net_direction(c.get("noncomm_net")),
+                    "positioning_note": c.get("positioning_note"),
                     "noncomm_net": c.get("noncomm_net"),
                     "wow_net_change": c.get("wow_net_change"),
                 }
@@ -159,9 +170,15 @@ class RegimeAPIClient:
             "thresholds": {"high_pct": high_pct, "low_pct": low_pct},
             "contracts_scanned": len(cftc.get("contracts") or {}),
             "alert_count": len(alerts),
+            "alert_basis": (
+                "alert/high/low lists are 52-week RELATIVE percentile extremes; use signal + net_direction for the "
+                "absolute-net-consistent label (CROWDED_LONG requires net long, CROWDED_SHORT requires net short)."
+            ),
+            "extreme_long": [a["contract"] for a in alerts if a["signal"] == "CROWDED_LONG"],
+            "extreme_short": [a["contract"] for a in alerts if a["signal"] == "CROWDED_SHORT"],
             "crowding_alerts": alerts,
-            "extreme_long": [a["contract"] for a in alerts if a["alert"] == "EXTREME_LONG"],
-            "extreme_short": [a["contract"] for a in alerts if a["alert"] == "EXTREME_SHORT"],
+            "high_52w_percentile_contracts": [a["contract"] for a in alerts if a["alert"] == "HIGH_52W_PERCENTILE"],
+            "low_52w_percentile_contracts": [a["contract"] for a in alerts if a["alert"] == "LOW_52W_PERCENTILE"],
             "top_edgar_catalysts": catalysts,
             "composite_regime": {
                 "generated_at": composite.get("generated_at"),
@@ -170,6 +187,57 @@ class RegimeAPIClient:
                 "event_risk_level": composite.get("event_risk_level"),
                 "status": composite.get("status"),
             },
+            "disclaimer": "Public-data research signals only; not investment advice.",
+        }
+
+    def equity_risk_context(self) -> dict[str, Any]:
+        """0%-crypto equity risk context for stock/ETF/Alpaca bots: equity_regime, US macro risk
+        indicators, ES/NQ/RTY/ZN CFTC positioning (net_direction + net-consistent signal),
+        net Fed liquidity / event risk context, and active triggers."""
+        brief = self.brief()
+        composite = self.composite()
+        cftc = self._get("/v1/cftc.json")
+        try:
+            triggers = self._get("/v1/triggers.json")
+        except RegimeAPIError:
+            triggers = {}
+        contracts = cftc.get("contracts") or {}
+        positions = []
+        for sym in ("ES", "NQ", "RTY", "ZN"):
+            c = contracts.get(sym)
+            if not isinstance(c, dict):
+                continue
+            positions.append({
+                "contract": sym,
+                "name": c.get("name"),
+                "report_date": c.get("report_date"),
+                "noncomm_net": c.get("noncomm_net"),
+                "net_direction": c.get("net_direction") or _net_direction(c.get("noncomm_net")),
+                "percentile_52w": c.get("percentile_52w"),
+                "signal": c.get("crowding_flag"),
+                "positioning_note": c.get("positioning_note"),
+                "wow_net_change": c.get("wow_net_change"),
+            })
+        return {
+            "tool": "get_equity_risk_context",
+            "intended_for": "US stock / ETF / Alpaca bots deciding whether to size down equity exposure",
+            "as_of": brief.get("as_of"),
+            "equity_regime": composite.get("equity_regime") or brief.get("equity_regime"),
+            "macro_risk": brief.get("macro_summary"),
+            "equity_treasury_cftc_positioning": positions,
+            "cftc_report_date": cftc.get("latest_report_date"),
+            "independent_context": brief.get("independent_context"),
+            "cross_asset_composite": {
+                "composite_score": brief.get("composite_score"),
+                "regime": brief.get("regime"),
+                "note": "Cross-asset composite includes 30% BTC/ETH crypto; use equity_regime for stock/ETF sizing.",
+            },
+            "active_triggers": list(triggers.get("triggers") or [])[:8],
+            "source_as_of": brief.get("source_as_of"),
+            "stale_after": brief.get("stale_after"),
+            "cadence": "twice_daily_weekdays",
+            "not_intraday": True,
+            "methodology_url": "https://regimeapi.com/methodology/#equity-regime",
             "disclaimer": "Public-data research signals only; not investment advice.",
         }
 

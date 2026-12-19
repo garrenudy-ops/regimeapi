@@ -101,6 +101,7 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
                 "get_market_brief",
                 "get_fed_liquidity",
                 "get_regime_history",
+                "get_equity_risk_context",
             ],
         )
 
@@ -128,12 +129,13 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
 
     def test_crowding_alerts_client_and_mcp(self) -> None:
         out = self.client.crowding_alerts()
+        out_alerts = out["crowding_alerts"]
         self.assertEqual(out["contracts_scanned"], 10)
         self.assertEqual(out["alert_count"], len(out["crowding_alerts"]))
         for a in out["crowding_alerts"]:
             pct = a["percentile_52w"]
             self.assertTrue(pct >= 80.0 or pct <= 20.0)
-            self.assertEqual(a["alert"], "EXTREME_LONG" if pct >= 80.0 else "EXTREME_SHORT")
+            self.assertEqual(a["alert"], "HIGH_52W_PERCENTILE" if pct >= 80.0 else "LOW_52W_PERCENTILE")
         self.assertLessEqual(len(out["top_edgar_catalysts"]), 5)
         self.assertIn("composite_regime_label", out["composite_regime"])
 
@@ -166,7 +168,7 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         self.assertLessEqual(len(brief["top_edgar_catalysts"]), 3)
         self.assertGreater(brief["net_liquidity_usd_b"], 0)
         compact = json.dumps(brief, separators=(",", ":"))
-        self.assertLess(len(compact), 2600, "brief should stay small enough for LLM context")
+        self.assertLess(len(compact), 4800, "brief should stay small enough for LLM context (raised for additive equity_regime/components/independent_context fields)")
 
         liq = self.client.liquidity()
         self.assertEqual(liq["status"], "ok")
@@ -221,24 +223,35 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
                 continue
             pct = float(pct)
             if pct >= 80.0:
-                expected[sym] = "EXTREME_LONG"
+                expected[sym] = "HIGH_52W_PERCENTILE"
             elif pct <= 20.0:
-                expected[sym] = "EXTREME_SHORT"
+                expected[sym] = "LOW_52W_PERCENTILE"
         self.assertEqual({k: v["alert"] for k, v in flagged.items()}, expected)
         # Matches the site's CFTC crowding flags (CROWDED_LONG / CROWDED_SHORT use 80/20).
-        site = {sym for sym, c in contracts.items() if c.get("crowding_flag") in ("CROWDED_LONG", "CROWDED_SHORT")}
+        site = {sym for sym, c in contracts.items() if c.get("percentile_52w") is not None and (float(c["percentile_52w"]) >= 80.0 or float(c["percentile_52w"]) <= 20.0)}
         self.assertEqual(set(flagged), site)
+        # Net-consistent labels: never CROWDED_LONG on a net-short contract, never CROWDED_SHORT on a net-long one.
+        for a in self.client.crowding_alerts()["crowding_alerts"]:
+            net = a["noncomm_net"] or 0
+            self.assertEqual(a["signal"], a["crowding_flag"])
+            if a["signal"] == "CROWDED_LONG":
+                self.assertGreater(net, 0)
+            if a["signal"] == "CROWDED_SHORT":
+                self.assertLess(net, 0)
+            self.assertEqual(a["net_direction"], "net_long" if net > 0 else "net_short" if net < 0 else "flat")
+        self.assertEqual(set(parsed_extreme := self.client.crowding_alerts()["extreme_long"]),
+                         {sym for sym, c in contracts.items() if c.get("crowding_flag") == "CROWDED_LONG"})
         # Inclusive boundaries: thresholds set exactly at a contract's percentile must flag it.
         pcts = sorted(float(c["percentile_52w"]) for c in contracts.values() if c.get("percentile_52w") is not None)
         top, bottom = pcts[-1], pcts[0]
-        self.assertIn("EXTREME_LONG", [a["alert"] for a in self.client.crowding_alerts(high_pct=top, low_pct=-1)["crowding_alerts"]])
-        self.assertIn("EXTREME_SHORT", [a["alert"] for a in self.client.crowding_alerts(high_pct=1000, low_pct=bottom)["crowding_alerts"]])
+        self.assertIn("HIGH_52W_PERCENTILE", [a["alert"] for a in self.client.crowding_alerts(high_pct=top, low_pct=-1)["crowding_alerts"]])
+        self.assertIn("LOW_52W_PERCENTILE", [a["alert"] for a in self.client.crowding_alerts(high_pct=1000, low_pct=bottom)["crowding_alerts"]])
 
     def test_v021_tool_descriptions_and_version(self) -> None:
         listed = handle_rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, self.client)
         tools = {t["name"]: t for t in listed["result"]["tools"]}
         sec = tools["get_sec_filings"]["description"]
-        self.assertIn("100 S&P 100 stocks", sec)
+        self.assertIn("100 major US stocks", sec)
         self.assertNotIn("30 major US stocks", sec)
         crowd = tools["get_crowding_alerts"]
         self.assertIn("80th", crowd["description"])
@@ -249,8 +262,43 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         self.assertIn("default 80", props["high_pct"]["description"])
         self.assertIn("default 20", props["low_pct"]["description"])
         init = handle_rpc({"jsonrpc": "2.0", "id": 4, "method": "initialize"}, self.client)
-        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.3")
-        self.assertEqual(regimeapi.__version__, "0.2.3")
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.4")
+        self.assertEqual(regimeapi.__version__, "0.2.4")
+
+    def test_v024_equity_risk_context_and_routing(self) -> None:
+        listed = handle_rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/list"}, self.client)
+        tools = {t["name"]: t for t in listed["result"]["tools"]}
+        self.assertEqual(len(tools), 10)
+        for name, t in tools.items():
+            d = t["description"]
+            self.assertIn("Do NOT call for", d, name)
+            self.assertIn("not intraday", d, name)
+            self.assertIn("US macro", d, name)
+        self.assertIn("2024-01-03", tools["get_regime_history"]["description"])
+        resp = handle_rpc({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                           "params": {"name": "get_equity_risk_context", "arguments": {}}}, self.client)
+        self.assertFalse(resp["result"]["isError"], resp)
+        ctx = json.loads(resp["result"]["content"][0]["text"])
+        self.assertEqual(ctx["equity_regime"]["crypto_weight"], 0.0)
+        self.assertEqual([p["contract"] for p in ctx["equity_treasury_cftc_positioning"]], ["ES", "NQ", "RTY", "ZN"])
+        for p in ctx["equity_treasury_cftc_positioning"]:
+            net = p["noncomm_net"] or 0
+            if p["signal"] == "CROWDED_LONG":
+                self.assertGreater(net, 0)
+            if p["signal"] == "CROWDED_SHORT":
+                self.assertLess(net, 0)
+        self.assertTrue(ctx["not_intraday"])
+        brief = self.client.brief()
+        keys = list(brief)
+        self.assertLess(keys.index("equity_regime"), keys.index("composite_score"))
+        self.assertIn("independent_context", brief)
+        self.assertIn("components", brief)
+        for item in brief["crowded_futures"]:
+            net = item.get("net") or 0
+            if net < 0:
+                self.assertNotEqual(item["bias"], "long", item)
+            if net > 0:
+                self.assertNotEqual(item["bias"], "short", item)
 
 
 if __name__ == "__main__":

@@ -9,22 +9,22 @@ from typing import Any
 from .client import RegimeAPIClient, RegimeAPIError
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "regimeapi", "version": "0.2.3"}
+SERVER_INFO = {"name": "regimeapi", "version": "0.2.4"}
 
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "get_market_regime",
-        "description": "Get the live Composite Market Regime score (-100 to +100), regime label (RISK_ON / NEUTRAL / DEFENSIVE), event risk level, and cross-asset highlights.",
+        "description": "RegimeAPI cross-asset US macro regime (not crypto-only): composite score -100..+100 (0.45 FRED macro + 0.30 BTC/ETH crypto + 0.25 CFTC positioning), RISK_ON/NEUTRAL/DEFENSIVE label, event risk, and the 0%-crypto equity_regime for stock/ETF bots. Sources: FRED (daily), CFTC COT (weekly), Coinbase BTC/ETH daily candles; refreshed twice daily on weekdays, not intraday. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "get_macro_signals",
-        "description": "Get US Macro Regime signals from FRED: 10Y/2Y Treasury yields, yield curve slope, High-Yield OAS credit spreads & 252d z-score, VIX volatility, and Fed Funds rate.",
+        "description": "RegimeAPI US macro signals from FRED (daily; refreshed twice daily on weekdays, not intraday): 10Y/2Y Treasury yields, 10Y-2Y slope, ICE BofA HY credit-stress 252d z-score and Cboe VIX regime (RegimeAPI derived readings; raw third-party levels are not republished), Fed Funds, and the macro regime score. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "get_cftc_positioning",
-        "description": "Get weekly CFTC Commitments of Traders (COT) institutional futures positioning and 52-week crowding percentiles. Optionally filter by contract symbol (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY).",
+        "description": "RegimeAPI weekly CFTC Commitments of Traders positioning for 10 US futures (ES, NQ, RTY, ZN, GC, SI, CL, NG, 6E, BTC): non-commercial net, net_direction (net_long/net_short), 52-week percentile, and a net-consistent crowding_flag (CROWDED_LONG, CROWDED_SHORT, SHORT_COVERING_EXTREME, LONG_UNWIND_EXTREME, NEUTRAL). CFTC releases Fridays; weekly cadence, not intraday. Optional contract filter. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -38,7 +38,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_crypto_regime",
-        "description": "Get Coinbase Exchange spot Crypto Regime signals for BTC-USD and ETH-USD (trend state, 200d SMA, 90d drawdown, 30d realized volatility). Optionally filter by pair.",
+        "description": "RegimeAPI BTC-USD and ETH-USD daily trend component (Coinbase Exchange daily candles: trend state, 200d SMA, 90d drawdown, 30d realized volatility), used as the 30% crypto input of the cross-asset US macro composite. Daily cadence, not intraday; not a crypto-only bull/bear/chop classifier. Optional pair filter. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live crypto quotes, intraday ticks, or crypto-only regimes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -52,7 +52,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_sec_filings",
-        "description": "Get 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider filing catalysts across 100 S&P 100 stocks. Optionally filter by ticker (e.g. NVDA, AAPL, MSFT, MSTR).",
+        "description": "RegimeAPI 30-day SEC EDGAR filing catalysts (Form 8-K, 10-Q, 10-K, Form 4 insider filings) and filing-intensity scores across 100 major US stocks; feeds the event_risk level. SEC EDGAR data refreshed twice daily on weekdays, not intraday. Optional ticker filter. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -66,7 +66,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_crowding_alerts",
-        "description": "Get CFTC COT crowding alerts: futures contracts (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY) whose 52-week non-commercial positioning percentile is at or above the 80th (extreme long) or at or below the 20th (extreme short), together with the top SEC EDGAR filing catalysts and the composite market regime.",
+        "description": "RegimeAPI weekly CFTC COT positioning extremes for 10 US futures (default >=80th or <=20th 52-week percentile), each with net_direction and a net-consistent signal (CROWDED_LONG only if net long, CROWDED_SHORT only if net short, otherwise SHORT_COVERING_EXTREME / LONG_UNWIND_EXTREME), plus top SEC EDGAR catalysts and the composite regime. Weekly CFTC cadence, not intraday. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -79,17 +79,17 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_market_brief",
-        "description": "Get the compact whole-market brief (under ~500 tokens): as_of, composite score and regime, macro summary (10Y-2Y, HY spread, VIX), net Fed liquidity with regime and 4-week change, crowded CFTC futures, crypto regime, and the top 3 SEC EDGAR catalysts. Best first call for a quick market picture.",
+        "description": "RegimeAPI compact whole-market brief for cross-asset US macro risk: equity_regime (0%-crypto, for stock/ETF/Alpaca bots) first, then cross-asset composite_score/regime, components (macro 45% / crypto 30% / CFTC 25%), independent_context (net liquidity, event risk), drivers, net-consistent crowded futures, per-source as_of dates, cadence and stale_after. Sources: FRED daily, CFTC/Fed liquidity weekly, SEC EDGAR; refreshed twice daily on weekdays, not intraday. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "get_fed_liquidity",
-        "description": "Get Net Fed Liquidity = Fed total assets (WALCL) - Treasury General Account (WTREGEN) - overnight reverse repo (RRPONTSYD), in billions USD, with 1/4/13-week changes, liquidity score (-100 to +100), regime (EXPANDING / NEUTRAL / CONTRACTING), source dates, citations, and 52-week history.",
+        "description": "RegimeAPI Net Fed Liquidity = Fed total assets (WALCL) - Treasury General Account (WTREGEN) - overnight reverse repo (RRPONTSYD), from FRED/H.4.1, in billions USD, with 1/4/13-week changes, liquidity score (-100 to +100) and EXPANDING/NEUTRAL/CONTRACTING regime. Weekly cadence (H.4.1 Thursday release), not intraday; independent context, not an input to the composite score. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "get_regime_history",
-        "description": "Get the daily append-only archive of regime snapshots (composite score, regime, component scores, macro readings, net Fed liquidity), one record per date sorted ascending. Optional last_n limits to the most recent N records.",
+        "description": "RegimeAPI daily append-only archive of US macro regime snapshots (composite score, regime, component scores, macro readings, net Fed liquidity), one record per date ascending; earliest history date 2024-01-03 (weekly FRED backfill plus daily live snapshots). Daily cadence, not intraday. Optional last_n filter. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -97,6 +97,11 @@ TOOLS: list[dict[str, Any]] = [
             },
             "additionalProperties": False,
         },
+    },
+    {
+        "name": "get_equity_risk_context",
+        "description": "RegimeAPI equity risk context for stock/ETF/Alpaca bots: the 0%-crypto equity_regime (score -100..+100, RISK_ON/NEUTRAL/DEFENSIVE, weights 65% FRED macro + 35% ES/NQ/RTY/ZN CFTC), US macro risk indicators, CFTC positioning for ES, NQ, RTY and ZN with net_direction and net-consistent signals, net Fed liquidity, event risk, and active triggers. Daily/weekly cadence, refreshed twice daily on weekdays, not intraday. Best first call to decide whether to size down US equity exposure. Scope: cross-asset US macro risk intelligence (RegimeAPI, regimeapi.com; not getregime.com). Do NOT call for live stock quotes, intraday ticks, ticker fundamentals, or crypto-only regimes.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
 ]
 
@@ -132,6 +137,8 @@ def execute_tool(client: RegimeAPIClient, name: str, arguments: dict[str, Any] |
             return client.crowding_alerts(**kwargs)
         except TypeError as err:
             raise ValueError(f"Invalid arguments for get_crowding_alerts: {err}") from err
+    if name == "get_equity_risk_context":
+        return client.equity_risk_context()
     raise ValueError(f"Unknown tool: {name}")
 
 

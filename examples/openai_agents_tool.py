@@ -9,7 +9,7 @@ Two options, both free and keyless on the RegimeAPI side:
 2. OpenAI Agents SDK over MCP (optional; needs `pip install openai-agents`
    and an OPENAI_API_KEY):
        python examples/openai_agents_tool.py --agents
-   It launches the RegimeAPI MCP server (9 tools) over stdio via uvx.
+   It launches the RegimeAPI MCP server (10 tools) over stdio via uvx.
 
 Research signals from public data only; not investment advice.
 """
