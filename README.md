@@ -167,7 +167,7 @@ Add the following to your MCP client configuration (e.g., `.cursor/mcp.json` or 
 ## Rate Limits, Freshness & Fallback
 
 - **Rate limits & hosting:** All `/v1/*` JSON endpoints are pre-generated static files served from Netlify's global CDN, with no API key and no key-based throttling. Reasonable automated polling is welcome without authentication. `https://regimeapi.com/mcp` is a stateless, zero-auth Streamable HTTP serverless function backed by those same CDN endpoints.
-- **Freshness:** The site is rebuilt on weekdays around 7:30 AM Mountain Time (14:30 UTC during standard time). CFTC COT positioning updates weekly (Friday release). Every payload includes `generated_at` and/or `as_of` timestamps, so bots can check freshness and fall back defensively (for example, to conservative sizing or their own FRED/EDGAR data) if data is stale or a request fails.
+- **Freshness:** The site is rebuilt twice daily on weekdays, around 7:30 AM and 2:30 PM Mountain Time (14:30 and 21:30 UTC during standard time), to capture fresh SEC EDGAR filings and BTC/ETH moves. FRED macro updates daily; Fed liquidity and CFTC COT positioning update weekly (CFTC Friday release). Every payload includes `generated_at` and/or `as_of` timestamps, so bots can check freshness and fall back defensively (for example, to conservative sizing or their own FRED/EDGAR data) if data is stale or a request fails.
 - **Monitoring:** Automated checks of `/v1/brief`, `/v1/composite`, `/v1/health`, and `/mcp` run every 6 hours in [GitHub Actions](https://github.com/garrenudy-ops/regimeapi/actions/workflows/uptime-check.yml). Live monitoring started December 19, 2026. No historical uptime percentage or SLA is claimed.
 
 ## REST API (no key, CORS *)

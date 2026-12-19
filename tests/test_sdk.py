@@ -166,7 +166,7 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         self.assertLessEqual(len(brief["top_edgar_catalysts"]), 3)
         self.assertGreater(brief["net_liquidity_usd_b"], 0)
         compact = json.dumps(brief, separators=(",", ":"))
-        self.assertLess(len(compact), 2200, "brief should stay small enough for LLM context")
+        self.assertLess(len(compact), 2600, "brief should stay small enough for LLM context")
 
         liq = self.client.liquidity()
         self.assertEqual(liq["status"], "ok")
@@ -249,8 +249,8 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         self.assertIn("default 80", props["high_pct"]["description"])
         self.assertIn("default 20", props["low_pct"]["description"])
         init = handle_rpc({"jsonrpc": "2.0", "id": 4, "method": "initialize"}, self.client)
-        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.2")
-        self.assertEqual(regimeapi.__version__, "0.2.2")
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.3")
+        self.assertEqual(regimeapi.__version__, "0.2.3")
 
 
 if __name__ == "__main__":

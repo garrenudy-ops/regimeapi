@@ -9,7 +9,7 @@ from typing import Any
 from .client import RegimeAPIClient, RegimeAPIError
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "regimeapi", "version": "0.2.2"}
+SERVER_INFO = {"name": "regimeapi", "version": "0.2.3"}
 
 TOOLS: list[dict[str, Any]] = [
     {
