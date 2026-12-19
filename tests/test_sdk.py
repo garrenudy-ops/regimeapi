@@ -249,8 +249,8 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         self.assertIn("default 80", props["high_pct"]["description"])
         self.assertIn("default 20", props["low_pct"]["description"])
         init = handle_rpc({"jsonrpc": "2.0", "id": 4, "method": "initialize"}, self.client)
-        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.1")
-        self.assertEqual(regimeapi.__version__, "0.2.1")
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.2")
+        self.assertEqual(regimeapi.__version__, "0.2.2")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "regimeapi"
-version = "0.2.1"
+version = "0.2.2"
 description = "Zero-dependency Python SDK and MCP server for the RegimeAPI market regime, Net Fed Liquidity, compact LLM brief, CFTC COT, crypto, and SEC EDGAR API."
 readme = "README.md"
 license = "MIT"
