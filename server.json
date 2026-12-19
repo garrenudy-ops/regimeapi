@@ -8,5 +8,23 @@
     "source": "github"
   },
   "websiteUrl": "https://regimeapi.com/",
-  "version": "0.2.0"
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "regimeapi",
+      "version": "0.2.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "REGIMEAPI_BASE_URL",
+          "description": "Optional API base URL override (default https://regimeapi.com)",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
 }
