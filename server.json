@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.garrenudy-ops/regimeapi",
+  "title": "RegimeAPI (Quant Signals)",
+  "description": "Market regime signals: composite score, FRED macro, Fed liquidity, CFTC COT, crypto, SEC EDGAR.",
+  "repository": {
+    "url": "https://github.com/garrenudy-ops/regimeapi",
+    "source": "github"
+  },
+  "websiteUrl": "https://regimeapi.com/",
+  "version": "0.2.0"
+}
