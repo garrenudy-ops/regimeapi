@@ -14,8 +14,10 @@ Honest caveats:
     derived from `macro_score`; only daily live snapshots carry
     `composite_score` (0.45 macro + 0.30 crypto + 0.25 CFTC).
   * Backfilled FRED values are latest-revised, not point-in-time vintages.
-  * This is a descriptive inspection, not a performance backtest: RegimeAPI does
-    not publish forward returns, so no strategy returns are computed here.
+  * This is a descriptive inspection, not a performance backtest, so no strategy
+    returns are computed here. For reproducible strategy returns (20-year SPY
+    benchmark vs Buy & Hold, 200-day SMA, VIX and vol-target baselines), see
+    benchmarks/macro_20yr/.
 
 Research signals from public data only; not investment advice.
 """

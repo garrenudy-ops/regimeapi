@@ -43,6 +43,14 @@ Stock and equity traders can use `equity_regime` so BTC/ETH volatility does not 
 "equity_regime": {"score": -24.6, "regime": "DEFENSIVE", "crypto_weight": 0.0}
 ```
 
+## 20-Year Macro Benchmark (2006-2026) — honest results
+
+[**`benchmarks/macro_20yr/`**](benchmarks/macro_20yr/) contains a reproducible, strictly lagged, zero-look-ahead benchmark of the macro regime on SPY from 2006 to 2026 (weekly rebalance, T-bill cash, 10 bps costs, 2-trading-day FRED lag): [`benchmark_20yr.py`](benchmarks/macro_20yr/benchmark_20yr.py), [`README.md`](benchmarks/macro_20yr/README.md) with all tables, and [`benchmark_20yr_report.json`](benchmarks/macro_20yr/benchmark_20yr_report.json).
+
+- **It is a proxy for 2006-2023.** FRED serves ICE BofA HY OAS (`BAMLH0A0HYM2`) only from 2023-12-19, so the 20-year run substitutes Moody's `BAA10Y`; the proxy and the exact score agree on the daily label only ~61% of the time in 2024-2026.
+- **Not a return predictor.** Documented 3-Tier (100/50/25) Sharpe 0.556 vs Buy & Hold 0.539, 200-day SMA (100/50) 0.597, and 12% vol-target 0.627. `DEFENSIVE` had the highest mean return (21.95%) and ~3x the volatility of `RISK_ON` (33.2% vs 11.7%), because crashes and violent rebounds both happen there.
+- **A volatility / tail-risk overlay.** 3-Tier cut max drawdown from -55.2% (SPY) to -22.7%; a 50/50 3-Tier + 200-day SMA (100/0) hybrid reached -16.8% max drawdown with Sharpe 0.595 (3-Tier 100/50/0 was slightly lower at -16.3%, with lower return and Sharpe). On the exact 2024-2026 production score, Defensive-Cut (100/100/25 or 100/100/0) reached 0.99 Sharpe vs 0.79 Buy & Hold and 0.74 200-day SMA (100/50), but that is a short, mostly bullish sample and did not hold the same way over the 20-year proxy.
+
 ## Lagged S&P 500 Study (Risk / Volatility Sizing)
 
 A descriptive study pairs the weekly FRED macro regime with the next week's S&P 500 return from FRED `SP500`: **154 weekly pairs, January 2024 to December 2026**, strictly lagged by 1 week (regime at week t, return from week t to week t+1), so there is no look-ahead.
@@ -218,7 +226,7 @@ Ready-to-run files in [`examples/`](examples/) (overview: [examples/README.md](e
 - [**`examples/alpaca_regime_filter.py`**](examples/alpaca_regime_filter.py) — **Alpaca + RegimeAPI risk filter.** Reads `equity_regime` from `/v1/brief` (falls back to the cross-asset composite, then to conservative sizing), maps RISK_ON / NEUTRAL / DEFENSIVE to 1.0x / 0.5x / 0.25x target allocation, and checks a stock/ETF position size. Dry-run by default with no Alpaca keys; with `ALPACA_API_KEY` + `ALPACA_SECRET_KEY` it reads your Alpaca **paper** account, and it places a paper order only with `--submit`. Standard library only.
 - [`examples/claude_desktop_config.json`](examples/claude_desktop_config.json) — MCP config for Claude Desktop, Cursor, and Windsurf (`uvx --from regimeapi regimeapi-mcp`).
 - [`examples/openai_agents_tool.py`](examples/openai_agents_tool.py) — fetches the compact `https://regimeapi.com/v1/brief` as a plain function tool (standard library only); `--agents` connects the 10-tool MCP server to the OpenAI Agents SDK.
-- [`examples/regime_filter_backtest.py`](examples/regime_filter_backtest.py) — pulls `/v1/history` and `/v1/triggers` to list regime transitions (RISK_ON / NEUTRAL / DEFENSIVE), time spent in each regime, 2Y percentiles, and current CFTC crowding alerts. Descriptive only; no strategy returns.
+- [`examples/regime_filter_backtest.py`](examples/regime_filter_backtest.py) — pulls `/v1/history` and `/v1/triggers` to list regime transitions (RISK_ON / NEUTRAL / DEFENSIVE), time spent in each regime, 2Y percentiles, and current CFTC crowding alerts. This example only inspects history; for strategy returns, see the reproducible 20-year benchmark in [`benchmarks/macro_20yr/`](benchmarks/macro_20yr/).
 
 MCP setup guide and 10-tool reference: https://regimeapi.com/mcp-server/
 
