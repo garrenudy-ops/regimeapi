@@ -97,6 +97,9 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
                 "get_crypto_regime",
                 "get_sec_filings",
                 "get_crowding_alerts",
+                "get_market_brief",
+                "get_fed_liquidity",
+                "get_regime_history",
             ],
         )
 
@@ -151,6 +154,58 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         parsed = json.loads(resp["result"]["content"][0]["text"])
         self.assertEqual(parsed["contracts_scanned"], 10)
         self.assertLessEqual(len(parsed["top_edgar_catalysts"]), 3)
+
+
+    def test_brief_liquidity_history_client(self) -> None:
+        brief = self.client.brief()
+        for key in ("as_of", "composite_score", "regime", "macro_summary", "net_liquidity_usd_b",
+                    "liquidity_regime", "liquidity_4w_chg_b", "crowded_futures", "crypto_regime",
+                    "top_edgar_catalysts", "endpoints", "mcp_install"):
+            self.assertIn(key, brief)
+        self.assertLessEqual(len(brief["top_edgar_catalysts"]), 3)
+        self.assertGreater(brief["net_liquidity_usd_b"], 0)
+        compact = json.dumps(brief, separators=(",", ":"))
+        self.assertLess(len(compact), 2200, "brief should stay small enough for LLM context")
+
+        liq = self.client.liquidity()
+        self.assertEqual(liq["status"], "ok")
+        c = liq["components_usd_b"]
+        expected = c["fed_assets_walcl"] - c["tga_wtregen"] - c["rrp_on_h41_date"]
+        self.assertAlmostEqual(liq["net_liquidity_usd_b"], expected, places=2)
+        self.assertGreater(c["fed_assets_walcl"], 1000.0)  # billions, not millions
+        self.assertLess(c["tga_wtregen"], c["fed_assets_walcl"])
+        self.assertGreaterEqual(liq["liquidity_score"], -100.0)
+        self.assertLessEqual(liq["liquidity_score"], 100.0)
+        self.assertIn(liq["liquidity_regime"], {"EXPANDING", "NEUTRAL", "CONTRACTING"})
+        self.assertIn("usd_b", liq["change_4w"])
+        self.assertIn("usd_b", liq["change_13w"])
+
+        hist = self.client.history()
+        dates = [r["date"] for r in hist["records"]]
+        self.assertEqual(dates, sorted(set(dates)))
+        self.assertEqual(hist["count"], len(dates))
+        self.assertGreaterEqual(hist["count"], 1)
+        self.assertEqual(len(self.client.history(last_n=1)["records"]), 1)
+
+    def test_brief_liquidity_history_mcp_tools(self) -> None:
+        listed = handle_rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, self.client)
+        names = {t["name"] for t in listed["result"]["tools"]}
+        for tool in ("get_market_brief", "get_fed_liquidity", "get_regime_history"):
+            self.assertIn(tool, names)
+        for tool, args in (("get_market_brief", {}), ("get_fed_liquidity", {}), ("get_regime_history", {"last_n": 1})):
+            resp = handle_rpc(
+                {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": tool, "arguments": args}},
+                self.client,
+            )
+            assert resp is not None
+            self.assertFalse(resp["result"]["isError"], f"{tool} failed: {resp}")
+            parsed = json.loads(resp["result"]["content"][0]["text"])
+            self.assertIsInstance(parsed, dict)
+        resp = handle_rpc(
+            {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "get_regime_history", "arguments": {"last_n": 1}}},
+            self.client,
+        )
+        self.assertEqual(len(json.loads(resp["result"]["content"][0]["text"])["records"]), 1)
 
 
 if __name__ == "__main__":

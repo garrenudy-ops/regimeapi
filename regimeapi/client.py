@@ -171,3 +171,26 @@ class RegimeAPIClient:
             },
             "disclaimer": "Public-data research signals only; not investment advice.",
         }
+
+    def brief(self) -> dict[str, Any]:
+        """Compact whole-market brief (under ~500 tokens) from /v1/brief."""
+        return self._get("/v1/brief.json")
+
+    def liquidity(self) -> dict[str, Any]:
+        """Net Fed Liquidity (WALCL - TGA - ON RRP, billions USD) from /v1/liquidity."""
+        return self._get("/v1/liquidity.json")
+
+    def history(self, last_n: int | None = None) -> dict[str, Any]:
+        """Daily append-only regime archive from /v1/history (optionally only the last N records)."""
+        data = self._get("/v1/history.json")
+        if last_n is not None:
+            n = max(0, int(last_n))
+            records = list(data.get("records") or [])
+            data = dict(data)
+            data["records"] = records[-n:] if n else []
+            data["returned"] = len(data["records"])
+        return data
+
+    def mcp_discovery(self) -> dict[str, Any]:
+        """MCP discovery document from /.well-known/mcp.json."""
+        return self._get("/.well-known/mcp.json")

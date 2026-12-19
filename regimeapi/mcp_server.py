@@ -9,7 +9,7 @@ from typing import Any
 from .client import RegimeAPIClient, RegimeAPIError
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "regimeapi", "version": "0.1.0"}
+SERVER_INFO = {"name": "regimeapi", "version": "0.2.0"}
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -77,6 +77,27 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "get_market_brief",
+        "description": "Get the compact whole-market brief (under ~500 tokens): as_of, composite score and regime, macro summary (10Y-2Y, HY spread, VIX), net Fed liquidity with regime and 4-week change, crowded CFTC futures, crypto regime, and the top 3 SEC EDGAR catalysts. Best first call for a quick market picture.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "get_fed_liquidity",
+        "description": "Get Net Fed Liquidity = Fed total assets (WALCL) - Treasury General Account (WTREGEN) - overnight reverse repo (RRPONTSYD), in billions USD, with 1/4/13-week changes, liquidity score (-100 to +100), regime (EXPANDING / NEUTRAL / CONTRACTING), source dates, citations, and 52-week history.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "get_regime_history",
+        "description": "Get the daily append-only archive of regime snapshots (composite score, regime, component scores, macro readings, net Fed liquidity), one record per date sorted ascending. Optional last_n limits to the most recent N records.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "last_n": {"type": "integer", "description": "Optional: return only the most recent N daily records."}
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -84,6 +105,16 @@ def execute_tool(client: RegimeAPIClient, name: str, arguments: dict[str, Any] |
     args = arguments or {}
     if name == "get_market_regime":
         return client.composite()
+    if name == "get_market_brief":
+        return client.brief()
+    if name == "get_fed_liquidity":
+        return client.liquidity()
+    if name == "get_regime_history":
+        last_n = args.get("last_n")
+        try:
+            return client.history(last_n=int(last_n) if last_n is not None else None)
+        except (TypeError, ValueError) as err:
+            raise ValueError(f"Invalid last_n for get_regime_history: {err}") from err
     if name == "get_macro_signals":
         return client.macro()
     if name == "get_cftc_positioning":

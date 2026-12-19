@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "regimeapi"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-dependency Python SDK and MCP server for the Quant Signals public-data market regime, CFTC COT, crypto, and SEC EDGAR API."
 readme = "README.md"
 license = {text = "MIT"}
