@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "regimeapi"
 version = "0.2.4"
-description = "Free macro and market-regime risk filter for AI trading agents: zero-dependency Python SDK and 9-tool MCP server (plus hosted remote MCP) for RegimeAPI, pairing with price and broker APIs like Alpaca."
+description = "Free macro and market-regime risk filter for AI trading agents: zero-dependency Python SDK and 10-tool MCP server (plus hosted remote MCP) for RegimeAPI, pairing with price and broker APIs like Alpaca."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
