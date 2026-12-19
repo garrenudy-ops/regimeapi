@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "regimeapi"
 version = "0.2.2"
-description = "Zero-dependency Python SDK and MCP server for the RegimeAPI market regime, Net Fed Liquidity, compact LLM brief, CFTC COT, crypto, and SEC EDGAR API."
+description = "Free macro and market-regime risk filter for AI trading agents: zero-dependency Python SDK and 9-tool MCP server (plus hosted remote MCP) for RegimeAPI, pairing with price and broker APIs like Alpaca."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{name = "RegimeAPI", email = "hello@regimeapi.com"}]
-keywords = ["quant", "finance", "cftc", "fred", "fed-liquidity", "sec-edgar", "market-regime", "mcp", "ai-agents"]
+keywords = ["quant", "finance", "cftc", "fred", "fed-liquidity", "sec-edgar", "market-regime", "risk-filter", "alpaca", "trading-agents", "mcp", "ai-agents"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
