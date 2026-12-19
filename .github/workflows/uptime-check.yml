@@ -1,0 +1,121 @@
+name: Live API & MCP Health
+
+# Checks the public RegimeAPI endpoints and the hosted Remote MCP endpoint.
+# Live monitoring started December 19, 2026. Results are visible in the Actions tab;
+# no uptime percentage or SLA is claimed.
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/uptime-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check regimeapi.com endpoints
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check /v1 JSON endpoints
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sys, time, urllib.request
+
+          BASE = "https://regimeapi.com"
+          TS_KEYS = ("generated_at", "as_of", "data_generated_at")
+
+          def get(path):
+              last = None
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(BASE + path, headers={"User-Agent": "regimeapi-uptime-check", "Accept": "application/json"})
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          return resp.status, resp.read().decode("utf-8")
+                  except Exception as err:  # retry transient network errors
+                      last = err
+                      time.sleep(5 * (attempt + 1))
+              raise SystemExit(f"FAIL {path}: {last}")
+
+          failures = []
+          for path, need_ts in (("/v1/brief", True), ("/v1/composite", True), ("/v1/health", True)):
+              status, body = get(path)
+              if status != 200:
+                  failures.append(f"{path}: HTTP {status}")
+                  continue
+              try:
+                  data = json.loads(body)
+              except json.JSONDecodeError as err:
+                  failures.append(f"{path}: invalid JSON ({err})")
+                  continue
+              ts = {k: data.get(k) for k in TS_KEYS if isinstance(data, dict) and data.get(k)}
+              if need_ts and not ts:
+                  failures.append(f"{path}: no generated_at/as_of timestamp")
+                  continue
+              print(f"OK {path}: HTTP {status}, {len(body)} bytes, timestamps={ts}")
+          if failures:
+              print("\n".join("FAIL " + f for f in failures))
+              sys.exit(1)
+          PY
+
+      - name: Check hosted Remote MCP endpoint (/mcp)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sys, time, urllib.request
+
+          URL = "https://regimeapi.com/mcp"
+          EXPECTED = {
+              "get_market_brief", "get_market_regime", "get_macro_signals", "get_fed_liquidity",
+              "get_cftc_positioning", "get_crowding_alerts", "get_crypto_regime", "get_sec_filings",
+              "get_regime_history",
+          }
+
+          def post(payload):
+              body = json.dumps(payload).encode("utf-8")
+              last = None
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(URL, data=body, method="POST", headers={
+                          "Content-Type": "application/json",
+                          "Accept": "application/json, text/event-stream",
+                          "User-Agent": "regimeapi-uptime-check",
+                      })
+                      with urllib.request.urlopen(req, timeout=30) as resp:
+                          return resp.status, json.loads(resp.read().decode("utf-8"))
+                  except Exception as err:
+                      last = err
+                      time.sleep(5 * (attempt + 1))
+              raise SystemExit(f"FAIL POST {URL}: {last}")
+
+          status, init = post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+              "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "uptime-check", "version": "1"}}})
+          if status != 200 or "result" not in init:
+              raise SystemExit(f"FAIL initialize: HTTP {status} {init}")
+          print(f"OK initialize: HTTP {status}, protocolVersion={init['result'].get('protocolVersion')}, serverInfo={init['result'].get('serverInfo')}")
+
+          status, listing = post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+          names = {t.get("name") for t in listing.get("result", {}).get("tools", [])} if status == 200 else set()
+          if status != 200 or names != EXPECTED:
+              raise SystemExit(f"FAIL tools/list: HTTP {status}, tools={sorted(names)}, missing={sorted(EXPECTED - names)}, extra={sorted(names - EXPECTED)}")
+          print(f"OK tools/list: HTTP {status}, {len(names)} tools")
+
+          status, call = post({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_market_brief", "arguments": {}}})
+          result = call.get("result", {}) if status == 200 else {}
+          if status != 200 or result.get("isError") or not result.get("content"):
+              raise SystemExit(f"FAIL tools/call get_market_brief: HTTP {status} {call}")
+          brief = json.loads(result["content"][0]["text"])
+          if not brief.get("as_of"):
+              raise SystemExit("FAIL tools/call get_market_brief: brief has no as_of")
+          print(f"OK tools/call get_market_brief: HTTP {status}, as_of={brief.get('as_of')}, regime={brief.get('regime')}")
+          PY

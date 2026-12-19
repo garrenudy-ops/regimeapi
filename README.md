@@ -4,6 +4,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/regimeapi)](https://pypi.org/project/regimeapi/)
 [![Glama](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi/badge)](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi)
+[![Live API & MCP Health](https://github.com/garrenudy-ops/regimeapi/actions/workflows/uptime-check.yml/badge.svg)](https://github.com/garrenudy-ops/regimeapi/actions/workflows/uptime-check.yml)
 
 Zero-dependency Python SDK and Model Context Protocol (MCP) server for **[RegimeAPI](https://regimeapi.com/)**, a free, zero-auth, cross-asset market regime JSON API for AI agents and quants. Signals are refreshed daily from legally redistributable public data: FRED macro series, Net Fed Liquidity (Fed H.4.1), CFTC Commitments of Traders (COT) for 10 futures, Coinbase Exchange BTC/ETH candles, and SEC EDGAR filings for 100 S&P 100 stocks.
 
@@ -16,6 +17,7 @@ Zero-dependency Python SDK and Model Context Protocol (MCP) server for **[Regime
 - PyPI package: https://pypi.org/project/regimeapi/
 - OpenAPI 3.1 spec: https://regimeapi.com/openapi.json
 - LLM docs: https://regimeapi.com/llms.txt and https://regimeapi.com/llms-full.txt
+- Hosted Remote MCP (Streamable HTTP): https://regimeapi.com/mcp
 - MCP discovery: https://regimeapi.com/.well-known/mcp.json and https://regimeapi.com/.well-known/mcp/server.json
 
 ## Features
@@ -88,6 +90,36 @@ Add the following to your MCP client configuration (e.g., `.cursor/mcp.json` or 
 - `get_crypto_regime` — BTC-USD & ETH-USD trend state, 200d SMA, 90d drawdown, and 30d realized volatility.
 - `get_sec_filings` — 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider catalysts across 100 S&P 100 US stocks (optional `ticker` filter, e.g. `NVDA`).
 - `get_regime_history` — 2-year+ historical FRED macro/liquidity archive with 2Y percentile ranks, regime distributions, and daily live snapshots (optional `last_n`).
+
+## Hosted Remote MCP (Streamable HTTP)
+
+No install needed: connect any MCP client that supports remote servers to:
+
+```text
+https://regimeapi.com/mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "regimeapi": {
+      "url": "https://regimeapi.com/mcp"
+    }
+  }
+}
+```
+
+The hosted endpoint is zero-auth and stateless, and exposes the same 9 tools, arguments, and outputs as the local stdio server (`uvx --from regimeapi regimeapi-mcp`). A `GET` on the URL returns endpoint metadata. Send JSON-RPC 2.0 over `POST`:
+
+```bash
+curl -s -X POST https://regimeapi.com/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+## Rate Limits, Freshness & Fallback
+
+- **Rate limits & hosting:** All `/v1/*` JSON endpoints are pre-generated static files served from Netlify's global CDN, with no API key and no key-based throttling. Reasonable automated polling is welcome without authentication. `https://regimeapi.com/mcp` is a stateless, zero-auth Streamable HTTP serverless function backed by those same CDN endpoints.
+- **Freshness:** The site is rebuilt on weekdays around 7:30 AM Mountain Time (14:30 UTC during standard time). CFTC COT positioning updates weekly (Friday release). Every payload includes `generated_at` and/or `as_of` timestamps, so bots can check freshness and fall back defensively (for example, to conservative sizing or their own FRED/EDGAR data) if data is stale or a request fails.
+- **Monitoring:** Automated checks of `/v1/brief`, `/v1/composite`, `/v1/health`, and `/mcp` run every 6 hours in [GitHub Actions](https://github.com/garrenudy-ops/regimeapi/actions/workflows/uptime-check.yml). Live monitoring started December 19, 2026. No historical uptime percentage or SLA is claimed.
 
 ## REST API (no key, CORS *)
 
