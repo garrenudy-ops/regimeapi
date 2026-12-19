@@ -1,18 +1,31 @@
-# regimeapi — Quant Signals Python SDK & MCP Server
+# RegimeAPI — Python SDK & 9-Tool MCP Server
 
+[![PyPI](https://img.shields.io/pypi/v/regimeapi)](https://pypi.org/project/regimeapi/)
 [![Glama](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi/badge)](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi)
 
-Zero-dependency Python SDK and Model Context Protocol (MCP) server for **[Quant Signals](https://regimeapi.com/)** — daily-refreshed, legally redistributable quantitative market signals derived from FRED, CFTC Commitments of Traders (COT), Coinbase Exchange spot data, and SEC EDGAR filings.
+Zero-dependency Python SDK and Model Context Protocol (MCP) server for **[RegimeAPI](https://regimeapi.com/)**, a free, zero-auth, cross-asset market regime JSON API for AI agents and quants. Signals are refreshed daily from legally redistributable public data: FRED macro series, Net Fed Liquidity (Fed H.4.1), CFTC Commitments of Traders (COT) for 10 futures, Coinbase Exchange BTC/ETH candles, and SEC EDGAR filings for 100 S&P 100 stocks.
+
+**Official MCP Registry name:** `io.github.garrenudy-ops/regimeapi`
+
+## Links
+- Website & dashboard: https://regimeapi.com/
+- Methodology, exact formulas, point-in-time rules & live source health: https://regimeapi.com/methodology/
+- Compact AI brief (<500 tokens): https://regimeapi.com/v1/brief
+- PyPI package: https://pypi.org/project/regimeapi/
+- OpenAPI 3.1 spec: https://regimeapi.com/openapi.json
+- LLM docs: https://regimeapi.com/llms.txt and https://regimeapi.com/llms-full.txt
+- MCP discovery: https://regimeapi.com/.well-known/mcp.json and https://regimeapi.com/.well-known/mcp/server.json
 
 ## Features
 - **Zero runtime dependencies** (pure Python standard library `urllib`).
-- **8 structured signal endpoints**: Composite Market Regime, US Macro (FRED), CFTC COT Positioning (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY), Crypto Spot Regime (BTC & ETH), 30-ticker SEC EDGAR Form 4 / 8-K / 10-Q / 10-K catalysts, **Net Fed Liquidity** (`/v1/liquidity`), a **compact AI brief** (`/v1/brief`, under ~500 tokens), and a **daily history archive** (`/v1/history`).
-- **Built-in stdio MCP Server** (`regimeapi-mcp`) ready for Cursor, Claude Desktop, and Grok / AI-agent workflows.
+- **Cross-asset coverage**: Composite Market Regime, US Macro (FRED), Net Fed Liquidity (`/v1/liquidity`), CFTC COT Positioning for ES, NQ, ZN, GC, BTC, CL, 6E, SI, NG, RTY, Crypto Regime (BTC & ETH), SEC EDGAR Form 4 / 8-K / 10-Q / 10-K catalysts across 100 S&P 100 stocks, 2-year history with percentile ranks (`/v1/history`), deterministic triggers (`/v1/triggers`), and a compact AI brief (`/v1/brief`).
+- **Built-in stdio MCP Server** (`regimeapi-mcp`) with 9 tools, ready for Cursor, Claude Desktop, and other MCP clients.
+- **Documented methodology**: every weight and threshold is published at https://regimeapi.com/methodology/.
 
 ## Installation
 
 ```bash
-pip install -e .
+pip install regimeapi
 ```
 
 ## Python Quickstart
@@ -25,6 +38,9 @@ client = RegimeAPIClient()  # defaults to https://regimeapi.com
 regime = client.composite()
 print(regime["composite_regime_score"], regime["composite_regime_label"])
 
+brief = client.brief()  # whole-market picture in one tiny response
+print(brief["composite_score"], brief["regime"], brief["net_liquidity_usd_b"])
+
 macro = client.macro()
 print("HY OAS bps:", macro["credit_spreads"]["hy_oas_bps"])
 
@@ -34,9 +50,6 @@ print("CME Bitcoin 52w pct:", btc_cot["percentile_52w"], btc_cot["crowding_flag"
 nvda = client.edgar(ticker="NVDA")
 print("NVDA 30d filings:", nvda["counts_30d"])
 
-brief = client.brief()  # whole-market picture in one tiny response
-print(brief["composite_score"], brief["regime"], brief["net_liquidity_usd_b"])
-
 liq = client.liquidity()
 print("Net Fed Liquidity $B:", liq["net_liquidity_usd_b"], liq["liquidity_regime"])
 
@@ -44,7 +57,11 @@ hist = client.history(last_n=5)
 print("History records:", hist["count"])
 ```
 
-## MCP Server Setup (Cursor / Claude Desktop / Grok)
+## MCP Server Setup (Cursor / Claude Desktop)
+
+```bash
+uvx --from regimeapi regimeapi-mcp
+```
 
 Add the following to your MCP client configuration (e.g., `.cursor/mcp.json` or `claude_desktop_config.json`):
 
@@ -52,38 +69,46 @@ Add the following to your MCP client configuration (e.g., `.cursor/mcp.json` or 
 {
   "mcpServers": {
     "regimeapi": {
-      "command": "python3",
-      "args": ["-m", "regimeapi.mcp_server"],
-      "env": {
-        "REGIMEAPI_BASE_URL": "https://regimeapi.com"
-      }
+      "command": "uvx",
+      "args": ["--from", "regimeapi", "regimeapi-mcp"]
     }
   }
 }
 ```
 
-### Exposed MCP Tools
+### Exposed MCP Tools (9)
 - `get_market_regime` — Composite cross-asset market regime score (-100 to +100), label, and event risk level.
-- `get_macro_signals` — FRED 10Y/2Y yields, HY OAS credit spreads & 252d z-score, VIX, and Fed Funds rate.
-- `get_cftc_positioning` — CFTC COT non-commercial & TFF leveraged-fund positioning (optional `contract`: `ES`, `NQ`, `GC`, `ZN`, `BTC`, `CL`, `6E`, `SI`, `NG`, `RTY`).
-- `get_crypto_regime` — BTC-USD & ETH-USD trend state, 200d SMA, 90d drawdown, and 30d realized volatility.
-- `get_sec_filings` — 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider catalysts across 30 liquid US equities (optional `ticker` filter, e.g. `NVDA`).
-- `get_crowding_alerts` — CFTC COT contracts at positioning extremes (52-week percentile > 85th or < 15th), plus the top SEC EDGAR catalyst tickers and the composite market regime.
 - `get_market_brief` — Compact whole-market brief (<500 tokens): composite regime, macro summary, net Fed liquidity, crowded futures, crypto regime, top 3 SEC EDGAR catalysts.
+- `get_macro_signals` — FRED 10Y/2Y yields, HY OAS credit spreads & 252d z-score, VIX, and Fed Funds rate.
 - `get_fed_liquidity` — Net Fed Liquidity (WALCL - TGA - ON RRP, billions USD), 4-week and 13-week changes, liquidity score and EXPANDING / NEUTRAL / CONTRACTING regime.
-- `get_regime_history` — Daily append-only archive of regime snapshots (optional `last_n`).
+- `get_cftc_positioning` — CFTC COT non-commercial & TFF leveraged-fund positioning (optional `contract`: `ES`, `NQ`, `ZN`, `GC`, `BTC`, `CL`, `6E`, `SI`, `NG`, `RTY`).
+- `get_crowding_alerts` — CFTC COT contracts at positioning extremes (52-week percentile >= 80th or <= 20th), plus the top SEC EDGAR catalyst tickers and the composite market regime.
+- `get_crypto_regime` — BTC-USD & ETH-USD trend state, 200d SMA, 90d drawdown, and 30d realized volatility.
+- `get_sec_filings` — 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider catalysts across 100 S&P 100 US stocks (optional `ticker` filter, e.g. `NVDA`).
+- `get_regime_history` — 2-year+ historical FRED macro/liquidity archive with 2Y percentile ranks, regime distributions, and daily live snapshots (optional `last_n`).
+
+## REST API (no key, CORS *)
+
+```bash
+curl -s https://regimeapi.com/v1/brief
+```
+
+| Endpoint | Description |
+| --- | --- |
+| https://regimeapi.com/v1/brief | Compact whole-market brief for LLMs |
+| https://regimeapi.com/v1/composite | Composite cross-asset regime score |
+| https://regimeapi.com/v1/macro | FRED macro regime |
+| https://regimeapi.com/v1/liquidity | Net Fed Liquidity |
+| https://regimeapi.com/v1/cftc | CFTC COT positioning, 10 futures |
+| https://regimeapi.com/v1/crypto | BTC/ETH crypto regime |
+| https://regimeapi.com/v1/edgar | SEC EDGAR catalysts, 100 S&P 100 stocks |
+| https://regimeapi.com/v1/history | 2-year history and percentiles |
+| https://regimeapi.com/v1/triggers | Deterministic regime/threshold triggers |
 
 ## Glama MCP Server Listing
 
 Browse tools, inspect the server score, or test online via [MCP Inspector](https://glama.ai/mcp/inspector) on the [Glama listing for regimeapi](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi).
 
-## Live Dashboard & API Docs
-- Dashboard: https://regimeapi.com/
-- OpenAPI 3.1 Spec: https://regimeapi.com/v1/openapi.json
-- LLM Snapshot: https://regimeapi.com/llms-full.txt
-- Compact AI Brief: https://regimeapi.com/v1/brief
-- Net Fed Liquidity: https://regimeapi.com/v1/liquidity (page: https://regimeapi.com/signals/fed-liquidity/)
-- Daily History: https://regimeapi.com/v1/history
-- MCP Discovery: https://regimeapi.com/.well-known/mcp.json
+Public-data research; not investment advice.
 
 <!-- mcp-name: io.github.garrenudy-ops/regimeapi -->
