@@ -107,3 +107,67 @@ class RegimeAPIClient:
                 **tickers[sym],
             }
         return data
+
+    def crowding_alerts(
+        self,
+        high_pct: float = 85.0,
+        low_pct: float = 15.0,
+        top_catalysts: int = 5,
+    ) -> dict[str, Any]:
+        """Contracts at COT positioning extremes (> high_pct or < low_pct 52w percentile),
+        plus the top SEC EDGAR catalyst tickers and the composite market regime."""
+        cftc = self._get("/v1/cftc.json")
+        edgar = self._get("/v1/edgar.json")
+        composite = self._get("/v1/composite.json")
+
+        alerts: list[dict[str, Any]] = []
+        for sym, c in (cftc.get("contracts") or {}).items():
+            pct = c.get("percentile_52w")
+            if pct is None:
+                continue
+            try:
+                pct = float(pct)
+            except (TypeError, ValueError):
+                continue
+            if pct > high_pct:
+                side = "EXTREME_LONG"
+            elif pct < low_pct:
+                side = "EXTREME_SHORT"
+            else:
+                continue
+            alerts.append(
+                {
+                    "contract": sym,
+                    "name": c.get("name"),
+                    "asset_class": c.get("asset_class"),
+                    "report_date": c.get("report_date"),
+                    "percentile_52w": pct,
+                    "alert": side,
+                    "crowding_flag": c.get("crowding_flag"),
+                    "noncomm_net": c.get("noncomm_net"),
+                    "wow_net_change": c.get("wow_net_change"),
+                }
+            )
+        alerts.sort(key=lambda a: abs(a["percentile_52w"] - 50.0), reverse=True)
+
+        catalysts = list(edgar.get("top_catalyst_tickers") or [])[: max(0, int(top_catalysts))]
+
+        return {
+            "generated_at": cftc.get("generated_at"),
+            "cftc_report_date": cftc.get("latest_report_date"),
+            "thresholds": {"high_pct": high_pct, "low_pct": low_pct},
+            "contracts_scanned": len(cftc.get("contracts") or {}),
+            "alert_count": len(alerts),
+            "crowding_alerts": alerts,
+            "extreme_long": [a["contract"] for a in alerts if a["alert"] == "EXTREME_LONG"],
+            "extreme_short": [a["contract"] for a in alerts if a["alert"] == "EXTREME_SHORT"],
+            "top_edgar_catalysts": catalysts,
+            "composite_regime": {
+                "generated_at": composite.get("generated_at"),
+                "composite_regime_score": composite.get("composite_regime_score"),
+                "composite_regime_label": composite.get("composite_regime_label"),
+                "event_risk_level": composite.get("event_risk_level"),
+                "status": composite.get("status"),
+            },
+            "disclaimer": "Public-data research signals only; not investment advice.",
+        }

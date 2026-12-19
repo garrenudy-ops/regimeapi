@@ -6,7 +6,7 @@ Zero-dependency Python SDK and Model Context Protocol (MCP) server for **[Quant 
 
 ## Features
 - **Zero runtime dependencies** (pure Python standard library `urllib`).
-- **5 structured signal endpoints**: Composite Market Regime, US Macro (FRED), CFTC COT Positioning (ES, BTC, NQ, GC, ZN), Crypto Spot Regime (BTC & ETH), and 30-ticker SEC EDGAR Form 4 / 8-K / 10-Q / 10-K catalysts.
+- **5 structured signal endpoints**: Composite Market Regime, US Macro (FRED), CFTC COT Positioning (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY), Crypto Spot Regime (BTC & ETH), and 30-ticker SEC EDGAR Form 4 / 8-K / 10-Q / 10-K catalysts.
 - **Built-in stdio MCP Server** (`regimeapi-mcp`) ready for Cursor, Claude Desktop, and Grok / AI-agent workflows.
 
 ## Installation
@@ -56,9 +56,10 @@ Add the following to your MCP client configuration (e.g., `.cursor/mcp.json` or 
 ### Exposed MCP Tools
 - `get_market_regime` — Composite cross-asset market regime score (-100 to +100), label, and event risk level.
 - `get_macro_signals` — FRED 10Y/2Y yields, HY OAS credit spreads & 252d z-score, VIX, and Fed Funds rate.
-- `get_cftc_positioning` — CFTC COT non-commercial & TFF leveraged-fund positioning (optional `contract`: `ES`, `BTC`, `NQ`, `GC`, `ZN`).
+- `get_cftc_positioning` — CFTC COT non-commercial & TFF leveraged-fund positioning (optional `contract`: `ES`, `NQ`, `GC`, `ZN`, `BTC`, `CL`, `6E`, `SI`, `NG`, `RTY`).
 - `get_crypto_regime` — BTC-USD & ETH-USD trend state, 200d SMA, 90d drawdown, and 30d realized volatility.
 - `get_sec_filings` — 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider catalysts across 30 liquid US equities (optional `ticker` filter, e.g. `NVDA`).
+- `get_crowding_alerts` — CFTC COT contracts at positioning extremes (52-week percentile > 85th or < 15th), plus the top SEC EDGAR catalyst tickers and the composite market regime.
 
 ## Glama MCP Server Listing
 

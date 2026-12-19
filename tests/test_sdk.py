@@ -96,6 +96,7 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
                 "get_cftc_positioning",
                 "get_crypto_regime",
                 "get_sec_filings",
+                "get_crowding_alerts",
             ],
         )
 
@@ -120,6 +121,36 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
             self.assertFalse(resp["result"]["isError"], f"{tool_name} failed: {resp}")
             parsed = json.loads(resp["result"]["content"][0]["text"])
             self.assertIsInstance(parsed, dict)
+
+    def test_crowding_alerts_client_and_mcp(self) -> None:
+        out = self.client.crowding_alerts()
+        self.assertEqual(out["contracts_scanned"], 10)
+        self.assertEqual(out["alert_count"], len(out["crowding_alerts"]))
+        for a in out["crowding_alerts"]:
+            pct = a["percentile_52w"]
+            self.assertTrue(pct > 85.0 or pct < 15.0)
+            self.assertEqual(a["alert"], "EXTREME_LONG" if pct > 85.0 else "EXTREME_SHORT")
+        self.assertLessEqual(len(out["top_edgar_catalysts"]), 5)
+        self.assertIn("composite_regime_label", out["composite_regime"])
+
+        # Wide thresholds flag every contract; narrow ones flag none.
+        self.assertEqual(self.client.crowding_alerts(high_pct=-1, low_pct=-1)["alert_count"], 10)
+        self.assertEqual(self.client.crowding_alerts(high_pct=1000, low_pct=-1000)["alert_count"], 0)
+
+        resp = handle_rpc(
+            {
+                "jsonrpc": "2.0",
+                "id": 42,
+                "method": "tools/call",
+                "params": {"name": "get_crowding_alerts", "arguments": {"top_catalysts": 3}},
+            },
+            self.client,
+        )
+        assert resp is not None
+        self.assertFalse(resp["result"]["isError"], resp)
+        parsed = json.loads(resp["result"]["content"][0]["text"])
+        self.assertEqual(parsed["contracts_scanned"], 10)
+        self.assertLessEqual(len(parsed["top_edgar_catalysts"]), 3)
 
 
 if __name__ == "__main__":

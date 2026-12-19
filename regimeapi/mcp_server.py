@@ -24,13 +24,13 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_cftc_positioning",
-        "description": "Get weekly CFTC Commitments of Traders (COT) institutional futures positioning and 52-week crowding percentiles. Optionally filter by contract symbol (ES, BTC, NQ, GC, ZN).",
+        "description": "Get weekly CFTC Commitments of Traders (COT) institutional futures positioning and 52-week crowding percentiles. Optionally filter by contract symbol (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "contract": {
                     "type": "string",
-                    "description": "Optional futures contract symbol: ES, BTC, NQ, GC, or ZN.",
+                    "description": "Optional futures contract symbol: ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, or RTY.",
                 }
             },
             "additionalProperties": False,
@@ -64,6 +64,19 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "get_crowding_alerts",
+        "description": "Get CFTC COT crowding alerts: futures contracts (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY) whose 52-week non-commercial positioning percentile is above the 85th (extreme long) or below the 15th (extreme short), together with the top SEC EDGAR filing catalysts and the composite market regime.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "high_pct": {"type": "number", "description": "Upper percentile threshold for extreme-long alerts (default 85)."},
+                "low_pct": {"type": "number", "description": "Lower percentile threshold for extreme-short alerts (default 15)."},
+                "top_catalysts": {"type": "integer", "description": "Number of top EDGAR catalyst tickers to include (default 5)."},
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -79,6 +92,15 @@ def execute_tool(client: RegimeAPIClient, name: str, arguments: dict[str, Any] |
         return client.crypto(pair=args.get("pair"))
     if name == "get_sec_filings":
         return client.edgar(ticker=args.get("ticker"))
+    if name == "get_crowding_alerts":
+        kwargs: dict[str, Any] = {}
+        for key in ("high_pct", "low_pct", "top_catalysts"):
+            if args.get(key) is not None:
+                kwargs[key] = args[key]
+        try:
+            return client.crowding_alerts(**kwargs)
+        except TypeError as err:
+            raise ValueError(f"Invalid arguments for get_crowding_alerts: {err}") from err
     raise ValueError(f"Unknown tool: {name}")
 
 
