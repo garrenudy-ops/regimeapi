@@ -1,22 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "regimeapi"
 version = "0.2.0"
-description = "Zero-dependency Python SDK and MCP server for the Quant Signals public-data market regime, CFTC COT, crypto, and SEC EDGAR API."
+description = "Zero-dependency Python SDK and MCP server for the RegimeAPI market regime, Net Fed Liquidity, compact LLM brief, CFTC COT, crypto, and SEC EDGAR API."
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
-authors = [{name = "Quant Signals"}]
-keywords = ["quant", "finance", "cftc", "fred", "sec-edgar", "market-regime", "mcp", "ai-agents"]
+authors = [{name = "RegimeAPI", email = "hello@regimeapi.com"}]
+keywords = ["quant", "finance", "cftc", "fred", "fed-liquidity", "sec-edgar", "market-regime", "mcp", "ai-agents"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Financial and Insurance Industry",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Office/Business :: Financial :: Investment",
 ]
 dependencies = []
@@ -25,6 +29,7 @@ dependencies = []
 Homepage = "https://regimeapi.com/"
 Documentation = "https://regimeapi.com/v1/openapi.json"
 Repository = "https://github.com/garrenudy-ops/regimeapi"
+Issues = "https://github.com/garrenudy-ops/regimeapi/issues"
 
 [project.scripts]
 regimeapi-mcp = "regimeapi.mcp_server:main"

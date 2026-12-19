@@ -85,3 +85,5 @@ Browse tools, inspect the server score, or test online via [MCP Inspector](https
 - Net Fed Liquidity: https://regimeapi.com/v1/liquidity (page: https://regimeapi.com/signals/fed-liquidity/)
 - Daily History: https://regimeapi.com/v1/history
 - MCP Discovery: https://regimeapi.com/.well-known/mcp.json
+
+<!-- mcp-name: io.github.garrenudy-ops/regimeapi -->
