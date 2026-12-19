@@ -1,5 +1,7 @@
 # regimeapi — Quant Signals Python SDK & MCP Server
 
+[![Glama](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi/badge)](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi)
+
 Zero-dependency Python SDK and Model Context Protocol (MCP) server for **[Quant Signals](https://regimeapi.com/)** — daily-refreshed, legally redistributable quantitative market signals derived from FRED, CFTC Commitments of Traders (COT), Coinbase Exchange spot data, and SEC EDGAR filings.
 
 ## Features
@@ -57,6 +59,10 @@ Add the following to your MCP client configuration (e.g., `.cursor/mcp.json` or 
 - `get_cftc_positioning` — CFTC COT non-commercial & TFF leveraged-fund positioning (optional `contract`: `ES`, `BTC`, `NQ`, `GC`, `ZN`).
 - `get_crypto_regime` — BTC-USD & ETH-USD trend state, 200d SMA, 90d drawdown, and 30d realized volatility.
 - `get_sec_filings` — 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider catalysts across 30 liquid US equities (optional `ticker` filter, e.g. `NVDA`).
+
+## Glama MCP Server Listing
+
+Browse tools, inspect the server score, or test online via [MCP Inspector](https://glama.ai/mcp/inspector) on the [Glama listing for regimeapi](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi).
 
 ## Live Dashboard & API Docs
 - Dashboard: https://regimeapi.com/
