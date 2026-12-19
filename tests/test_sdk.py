@@ -14,6 +14,7 @@ PROJECT_ROOT = SDK_ROOT.parent
 if str(SDK_ROOT) not in sys.path:
     sys.path.insert(0, str(SDK_ROOT))
 
+import regimeapi
 from regimeapi import RegimeAPIClient, RegimeAPIError
 from regimeapi.mcp_server import handle_rpc
 
@@ -131,8 +132,8 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
         self.assertEqual(out["alert_count"], len(out["crowding_alerts"]))
         for a in out["crowding_alerts"]:
             pct = a["percentile_52w"]
-            self.assertTrue(pct > 85.0 or pct < 15.0)
-            self.assertEqual(a["alert"], "EXTREME_LONG" if pct > 85.0 else "EXTREME_SHORT")
+            self.assertTrue(pct >= 80.0 or pct <= 20.0)
+            self.assertEqual(a["alert"], "EXTREME_LONG" if pct >= 80.0 else "EXTREME_SHORT")
         self.assertLessEqual(len(out["top_edgar_catalysts"]), 5)
         self.assertIn("composite_regime_label", out["composite_regime"])
 
@@ -206,6 +207,50 @@ class TestRegimeAPISDKAndMCP(unittest.TestCase):
             self.client,
         )
         self.assertEqual(len(json.loads(resp["result"]["content"][0]["text"])["records"]), 1)
+
+    def test_v021_crowding_default_80_20_inclusive(self) -> None:
+        out = self.client.crowding_alerts()
+        self.assertEqual(out["thresholds"], {"high_pct": 80.0, "low_pct": 20.0})
+        flagged = {a["contract"]: a for a in out["crowding_alerts"]}
+        cftc = self.client.cftc()
+        contracts = cftc.get("contracts") or {}
+        expected = {}
+        for sym, c in contracts.items():
+            pct = c.get("percentile_52w")
+            if pct is None:
+                continue
+            pct = float(pct)
+            if pct >= 80.0:
+                expected[sym] = "EXTREME_LONG"
+            elif pct <= 20.0:
+                expected[sym] = "EXTREME_SHORT"
+        self.assertEqual({k: v["alert"] for k, v in flagged.items()}, expected)
+        # Matches the site's CFTC crowding flags (CROWDED_LONG / CROWDED_SHORT use 80/20).
+        site = {sym for sym, c in contracts.items() if c.get("crowding_flag") in ("CROWDED_LONG", "CROWDED_SHORT")}
+        self.assertEqual(set(flagged), site)
+        # Inclusive boundaries: thresholds set exactly at a contract's percentile must flag it.
+        pcts = sorted(float(c["percentile_52w"]) for c in contracts.values() if c.get("percentile_52w") is not None)
+        top, bottom = pcts[-1], pcts[0]
+        self.assertIn("EXTREME_LONG", [a["alert"] for a in self.client.crowding_alerts(high_pct=top, low_pct=-1)["crowding_alerts"]])
+        self.assertIn("EXTREME_SHORT", [a["alert"] for a in self.client.crowding_alerts(high_pct=1000, low_pct=bottom)["crowding_alerts"]])
+
+    def test_v021_tool_descriptions_and_version(self) -> None:
+        listed = handle_rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, self.client)
+        tools = {t["name"]: t for t in listed["result"]["tools"]}
+        sec = tools["get_sec_filings"]["description"]
+        self.assertIn("100 S&P 100 stocks", sec)
+        self.assertNotIn("30 major US stocks", sec)
+        crowd = tools["get_crowding_alerts"]
+        self.assertIn("80th", crowd["description"])
+        self.assertIn("20th", crowd["description"])
+        self.assertNotIn("85th", crowd["description"])
+        self.assertNotIn("15th", crowd["description"])
+        props = crowd["inputSchema"]["properties"]
+        self.assertIn("default 80", props["high_pct"]["description"])
+        self.assertIn("default 20", props["low_pct"]["description"])
+        init = handle_rpc({"jsonrpc": "2.0", "id": 4, "method": "initialize"}, self.client)
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.1")
+        self.assertEqual(regimeapi.__version__, "0.2.1")
 
 
 if __name__ == "__main__":

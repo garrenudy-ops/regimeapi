@@ -9,7 +9,7 @@ from typing import Any
 from .client import RegimeAPIClient, RegimeAPIError
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "regimeapi", "version": "0.2.0"}
+SERVER_INFO = {"name": "regimeapi", "version": "0.2.1"}
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -52,7 +52,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_sec_filings",
-        "description": "Get 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider filing catalysts across 30 major US stocks. Optionally filter by ticker (e.g. NVDA, AAPL, MSFT, MSTR).",
+        "description": "Get 30-day SEC EDGAR Form 8-K, 10-Q, 10-K, and Form 4 insider filing catalysts across 100 S&P 100 stocks. Optionally filter by ticker (e.g. NVDA, AAPL, MSFT, MSTR).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -66,12 +66,12 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "get_crowding_alerts",
-        "description": "Get CFTC COT crowding alerts: futures contracts (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY) whose 52-week non-commercial positioning percentile is above the 85th (extreme long) or below the 15th (extreme short), together with the top SEC EDGAR filing catalysts and the composite market regime.",
+        "description": "Get CFTC COT crowding alerts: futures contracts (ES, NQ, GC, ZN, BTC, CL, 6E, SI, NG, RTY) whose 52-week non-commercial positioning percentile is at or above the 80th (extreme long) or at or below the 20th (extreme short), together with the top SEC EDGAR filing catalysts and the composite market regime.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "high_pct": {"type": "number", "description": "Upper percentile threshold for extreme-long alerts (default 85)."},
-                "low_pct": {"type": "number", "description": "Lower percentile threshold for extreme-short alerts (default 15)."},
+                "high_pct": {"type": "number", "description": "Upper percentile threshold for extreme-long alerts (default 80, inclusive)."},
+                "low_pct": {"type": "number", "description": "Lower percentile threshold for extreme-short alerts (default 20, inclusive)."},
                 "top_catalysts": {"type": "integer", "description": "Number of top EDGAR catalyst tickers to include (default 5)."},
             },
             "additionalProperties": False,

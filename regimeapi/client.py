@@ -110,11 +110,12 @@ class RegimeAPIClient:
 
     def crowding_alerts(
         self,
-        high_pct: float = 85.0,
-        low_pct: float = 15.0,
+        high_pct: float = 80.0,
+        low_pct: float = 20.0,
         top_catalysts: int = 5,
     ) -> dict[str, Any]:
-        """Contracts at COT positioning extremes (> high_pct or < low_pct 52w percentile),
+        """Contracts at COT positioning extremes (>= high_pct or <= low_pct 52w percentile;
+        defaults 80/20, matching /v1/cftc and /v1/triggers),
         plus the top SEC EDGAR catalyst tickers and the composite market regime."""
         cftc = self._get("/v1/cftc.json")
         edgar = self._get("/v1/edgar.json")
@@ -129,9 +130,9 @@ class RegimeAPIClient:
                 pct = float(pct)
             except (TypeError, ValueError):
                 continue
-            if pct > high_pct:
+            if pct >= high_pct:
                 side = "EXTREME_LONG"
-            elif pct < low_pct:
+            elif pct <= low_pct:
                 side = "EXTREME_SHORT"
             else:
                 continue
