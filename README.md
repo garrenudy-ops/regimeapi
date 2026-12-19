@@ -105,6 +105,16 @@ curl -s https://regimeapi.com/v1/brief
 | https://regimeapi.com/v1/history | 2-year history and percentiles |
 | https://regimeapi.com/v1/triggers | Deterministic regime/threshold triggers |
 
+## Examples
+
+Ready-to-run files in [`examples/`](examples/):
+
+- [`examples/claude_desktop_config.json`](examples/claude_desktop_config.json) — MCP config for Claude Desktop, Cursor, and Windsurf (`uvx --from regimeapi regimeapi-mcp`).
+- [`examples/openai_agents_tool.py`](examples/openai_agents_tool.py) — fetches the compact `https://regimeapi.com/v1/brief` as a plain function tool (standard library only); `--agents` connects the 9-tool MCP server to the OpenAI Agents SDK.
+- [`examples/regime_filter_backtest.py`](examples/regime_filter_backtest.py) — pulls `/v1/history` and `/v1/triggers` to list regime transitions (RISK_ON / NEUTRAL / DEFENSIVE), time spent in each regime, 2Y percentiles, and current CFTC crowding alerts. Descriptive only; no strategy returns.
+
+MCP setup guide and 9-tool reference: https://regimeapi.com/mcp-server/
+
 ## Glama MCP Server Listing
 
 Browse tools, inspect the server score, or test online via [MCP Inspector](https://glama.ai/mcp/inspector) on the [Glama listing for regimeapi](https://glama.ai/mcp/servers/garrenudy-ops/regimeapi).

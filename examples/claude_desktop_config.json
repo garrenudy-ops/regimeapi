@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "regimeapi": {
+      "command": "uvx",
+      "args": ["--from", "regimeapi", "regimeapi-mcp"]
+    }
+  }
+}
